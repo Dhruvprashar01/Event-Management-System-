@@ -1,0 +1,58 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: evento_mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: evento_ai
+    networks:
+      - evento_network
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: evento_server
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - MONGODB_URI=mongodb://mongodb:27017/evento_ai
+      - JWT_SECRET=${JWT_SECRET:-evento_ai_secret_key_change_in_production}
+      - JWT_EXPIRE=7d
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - NODE_ENV=production
+      - CLIENT_URL=http://localhost:5173
+    depends_on:
+      - mongodb
+    volumes:
+      - ./server/uploads:/app/uploads
+    networks:
+      - evento_network
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: evento_client
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - server
+    networks:
+      - evento_network
+
+volumes:
+  mongodb_data:
+
+networks:
+  evento_network:
+    driver: bridge
